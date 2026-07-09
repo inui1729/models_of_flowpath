@@ -19,11 +19,17 @@ Created on Thu Jul  9 21:09:52 2026
 @author: inuta
 """
 
+# -*- coding: utf-8 -*-
+"""
+Created on Thu Jul  9 21:09:52 2026
+
+@author: inuta
+"""
+
 import streamlit as st
 import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 import io
-import numpy as np
 
 # ページ全体のレイアウト設定
 st.set_page_config(page_title="Branch Flow Diagram Generator", layout="wide")
@@ -145,9 +151,9 @@ def draw_element(ax, comp, start_pos, direction):
         else: # 水平方向
             ax.add_patch(patches.Rectangle((corner_x if dx>0 else corner_x+L*dx, corner_y), L, D, edgecolor=color, facecolor='none', lw=2))
             
-        # 内径点線
+        # 内径点線 (修正箇所: x + L*dx のプラスを追加)
         ax.plot([x + (d/2)*perp_x, x + L*dx + (d/2)*perp_x], [y + (d/2)*perp_y, y + L*dy + (d/2)*perp_y], color=color, linestyle=':', lw=1.5)
-        ax.plot([x - (d/2)*perp_x, x L*dx - (d/2)*perp_x], [y - (d/2)*perp_y, y + L*dy - (d/2)*perp_y], color=color, linestyle=':', lw=1.5)
+        ax.plot([x - (d/2)*perp_x, x + L*dx - (d/2)*perp_x], [y - (d/2)*perp_y, y + L*dy - (d/2)*perp_y], color=color, linestyle=':', lw=1.5)
         
         # ラベル描画
         if comp['label']:
@@ -158,36 +164,31 @@ def draw_element(ax, comp, start_pos, direction):
         return (x + L*dx, y + L*dy), direction, []
 
     elif comp['type'] == "Elbow (エルボ)":
-        # 90度曲がり継手（外枠と交差する点線を描画）
+        # 90度曲がり継手
         ax.add_patch(patches.Rectangle((x - D/2, y - D/2), D, D, edgecolor=color, facecolor='none', lw=2))
-        # 内部の点線が交差する処理
         ax.plot([x - d/2, x - d/2], [y - D/2, y + d/2], color=color, linestyle=':', lw=1.5)
         ax.plot([x - D/2, x + d/2], [y + d/2, y + d/2], color=color, linestyle=':', lw=1.5)
         
-        # 進行方向を常に「上」に90度曲げるロジック
         next_dir = (perp_x, perp_y)
         return (x + (D/2)*dx + (D/2)*next_dir[0], y + (D/2)*dy + (D/2)*next_dir[1]), next_dir, []
 
     elif comp['type'] == "Tee (チーズ)":
-        # T字分岐継手（直進ルートと、垂直に分岐するルートを生成）
+        # T字分岐継手
         ax.add_patch(patches.Rectangle((x - D/2, y - D/2), D, D, edgecolor=color, facecolor='none', lw=2))
-        # 内部の分岐点線
         ax.plot([x - D/2, x + D/2], [y + d/2, y + d/2], color=color, linestyle=':', lw=1.5)
         ax.plot([x - D/2, x + D/2], [y - d/2, y - d/2], color=color, linestyle=':', lw=1.5)
         ax.plot([x - d/2, x - d/2], [y - D/2, y + D/2], color=color, linestyle=':', lw=1.5)
         ax.plot([x + d/2, x + d/2], [y - D/2, y + D/2], color=color, linestyle=':', lw=1.5)
         
-        # 分流ルートの情報（位置と下方向へのベクトル）をストックして返す
         branch_info = {
             "pos": (x + (D/2)*perp_x, y + (D/2)*perp_y),
             "dir": (perp_x, perp_y)
         }
-        # メインルートはそのまま直進
         return (x + D*dx, y + D*dy), direction, [branch_info]
 
 # --- 描画ループの実行 ---
 pos = (0, 0)
-direction = (1, 0) # 最初は右向きにスタート
+direction = (1, 0)
 branches = []
 
 for comp in st.session_state.components:
@@ -195,11 +196,10 @@ for comp in st.session_state.components:
     if new_branches:
         branches.extend(new_branches)
 
-# 分流（チーズから枝分かれした側）の配管を簡易的に自動延長描画
+# 分流の自動延長描画
 for b in branches:
     bx, by = b['pos']
     bdx, bdy = b['dir']
-    # 分流先に20mmの直管（青）をデモ描画
     ax.add_patch(patches.Rectangle((bx - 10 if bdx==0 else bx, by if bdy>0 else by + 20*bdy), 20 if bdx!=0 else 20, 20 if bdy!=0 else 20, edgecolor='#0066cc', facecolor='none', lw=2))
     ax.text(bx + 15*bdx, by + 15*bdy, "分流ルート", ha='center', va='center', fontsize=10, color='#0066cc')
 
